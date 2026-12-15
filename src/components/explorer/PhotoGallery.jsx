@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, Calendar, Images, Maximize2, ImageOff } from "lucide-react";
+import {
+  ArrowLeft,
+  Calendar,
+  Images,
+  Maximize2,
+  ImageOff,
+  Share2,
+  Check,
+} from "lucide-react";
 import ImageModal from "./ImageModal";
 
 export default function PhotoGallery({
@@ -10,6 +18,7 @@ export default function PhotoGallery({
   onBackToEvents,
 }) {
   const [selectedIndex, setSelectedIndex] = useState(null);
+  const [copied, setCopied] = useState(false);
 
   const formattedDate = event?.eventDate
     ? new Date(event.eventDate).toLocaleDateString("en-US", {
@@ -19,6 +28,50 @@ export default function PhotoGallery({
         year: "numeric",
       })
     : null;
+
+  const getShareUrl = () => {
+    const url = new URL(window.location.href);
+    if (event?._id && !url.pathname.includes(event._id)) {
+      url.searchParams.set("event", event._id);
+    }
+    return url.toString();
+  };
+
+  const handleShareEvent = async () => {
+    const shareUrl = getShareUrl();
+    const shareTitle = event?.title || "Event Photo Album";
+    const shareText = `Check out photos from ${shareTitle}`;
+
+    // Use native mobile share sheet when supported (e.g., WhatsApp on phones)
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: shareUrl,
+        });
+        return;
+      } catch (err) {
+        // Ignore if user cancelled the share sheet; fall through to copy on real errors
+        if (err?.name === "AbortError") return;
+      }
+    }
+
+    // Desktop / fallback: copy link to clipboard
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = shareUrl;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
 
   return (
     <div>
@@ -50,6 +103,31 @@ export default function PhotoGallery({
               {photos.length} {photos.length === 1 ? "Photo" : "Photos"}
             </span>
           </div>
+        </div>
+
+        {/* Share Event Action */}
+        <div className="self-start sm:self-center">
+          <button
+            type="button"
+            onClick={handleShareEvent}
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition-all shadow-xs ${
+              copied
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
+            }`}
+          >
+            {copied ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span>Link Copied!</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="w-4 h-4 text-blue-600" />
+                <span>Share Event</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
 
